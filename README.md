@@ -2,6 +2,8 @@
 
 **Your subscriptions. Under control.**
 
+*No subscriptions to manage your subscriptions.*
+
 SUBZERO is an open-source subscription manager for Windows. It tracks what you pay for, when the next charge is due, what it costs per month and year, and where you could save. Use it fully offline on one PC (Local Mode) or run your own server for several devices and users (Server Mode). No account at a third party, no telemetry, no ads.
 
 ![Dashboard](docs/screenshots/dashboard.png)
