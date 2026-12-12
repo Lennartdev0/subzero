@@ -1,6 +1,6 @@
 [package]
 name = "subzero"
-version = "1.0.0"
+version = "1.1.0"
 description = "SUBZERO – the open-source subscription manager"
 authors = ["SUBZERO contributors"]
 license = "MIT"

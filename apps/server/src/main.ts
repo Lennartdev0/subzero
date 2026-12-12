@@ -9,7 +9,7 @@ import { Auth, newSetupCode } from "./auth";
 import { openDatabase, SERVER_MIGRATIONS, type ServerDb } from "./db";
 import { createMailer } from "./mail";
 
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 const env = process.env;
 const flag = (v: string | undefined) => v === "1" || v?.toLowerCase() === "true";
 
