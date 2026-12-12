@@ -1,0 +1,31 @@
+name: Provider or price data
+description: Add a provider or a verified plan price to the catalog
+labels: [catalog]
+body:
+  - type: markdown
+    attributes:
+      value: SUBZERO only ships prices with a public source and the date they were checked. Please link the provider's own price page.
+  - type: input
+    id: provider
+    attributes:
+      label: Provider and plan
+      placeholder: "Spotify – Premium Individual"
+    validations:
+      required: true
+  - type: input
+    id: price
+    attributes:
+      label: Price, interval, currency, region
+      placeholder: "10,99 € monthly, EUR, DE"
+  - type: input
+    id: source
+    attributes:
+      label: Source URL (provider's own page)
+    validations:
+      required: true
+  - type: input
+    id: checked
+    attributes:
+      label: Date checked (YYYY-MM-DD)
+    validations:
+      required: true

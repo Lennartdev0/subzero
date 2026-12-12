@@ -1,0 +1,25 @@
+{
+  "name": "@subzero/server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node build.mjs && node --env-file-if-exists=../../.env dist/server.js",
+    "build": "node build.mjs",
+    "start": "node dist/server.js"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "@subzero/core": "*",
+    "hono": "^4.13.24",
+    "nodemailer": "^10.6.6",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/nodemailer": "^7.0.12",
+    "@types/pg": "^8.23.1",
+    "esbuild": "^0.28.2"
+  }
+}

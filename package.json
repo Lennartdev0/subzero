@@ -1,0 +1,33 @@
+{
+  "name": "subzero",
+  "private": true,
+  "version": "1.0.0",
+  "description": "SUBZERO – the open-source subscription manager",
+  "license": "MIT",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @subzero/desktop",
+    "dev:server": "npm run dev -w @subzero/server",
+    "tauri": "npm run tauri -w @subzero/desktop --",
+    "build": "npm run build -w @subzero/desktop && npm run build -w @subzero/server",
+    "build:windows": "npm run tauri -w @subzero/desktop -- build",
+    "typecheck": "tsc -p packages/core && tsc -p apps/server && tsc -p apps/desktop",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
+  }
+}
