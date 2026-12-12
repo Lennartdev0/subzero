@@ -13,7 +13,7 @@ import {
   todayISO,
   type ServerUser,
 } from "@subzero/core";
-import { Auth, MIN_PASSWORD, RateLimiter } from "./auth";
+import { Auth, MIN_PASSWORD, RateLimiter, safeEqual } from "./auth";
 import type { ServerDb } from "./db";
 
 export interface AppOptions {
@@ -24,7 +24,12 @@ export interface AppOptions {
   trustProxy: boolean;
   getRemoteIp?: (c: Context) => string | undefined;
   timeZone?: string;
+  /** One-time code printed to the server log; lets the first visitor who knows it create the admin. */
+  setupCode?: string;
 }
+
+/** Codes are shown as XXXX-XXXX; accept them with any case, spaces or dashes. */
+const normalizeCode = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 type Env = { Variables: { user: ServerUser; store: SqlStore; token: string } };
 
@@ -82,7 +87,26 @@ export function createApp(opts: AppOptions) {
 
   api.get("/health", async (c) => {
     await db.all(`SELECT 1 AS ok`);
-    return c.json({ name: "subzero", version: opts.version, apiVersion: API_VERSION, registrationOpen: opts.allowRegistration, database: db.dialect });
+    const setupRequired = !!opts.setupCode && (await auth.userCount()) === 0;
+    return c.json({ name: "subzero", version: opts.version, apiVersion: API_VERSION, registrationOpen: opts.allowRegistration, database: db.dialect, setupRequired });
+  });
+
+  // First start without any account: create the admin with the code from the server log.
+  let setupBusy = false;
+  api.post("/setup", async (c) => {
+    if (!loginLimiter.take(`${ip(c)}:setup`)) throw new SubzeroError("rate_limited", "Too many attempts, try again in a minute");
+    const body = credentials.extend({ code: z.string().max(64) }).parse(await c.req.json());
+    if (!opts.setupCode || setupBusy || (await auth.userCount()) > 0) throw new SubzeroError("forbidden", "This server is already set up");
+    if (!safeEqual(normalizeCode(body.code), normalizeCode(opts.setupCode))) throw new SubzeroError("auth", "Wrong setup code. It is shown in the server log.");
+    setupBusy = true; // one request at a time, so two visitors can't both become admin
+    try {
+      if ((await auth.userCount()) > 0) throw new SubzeroError("forbidden", "This server is already set up");
+      const user = await auth.createUser(body.username, body.password, true);
+      console.log(`Setup complete: administrator "${user.username}" created`);
+      return c.json({ ...(await auth.createSession(user.id, c.req.header("user-agent"))), user }, 201);
+    } finally {
+      setupBusy = false;
+    }
   });
 
   api.post("/auth/login", async (c) => {

@@ -94,6 +94,30 @@ describe("SUBZERO server", () => {
     await new ApiClient("http://test", null, fetchImpl).login("bob", "new long password");
   });
 
+  it("creates the first admin in the browser only with the setup code, once", async () => {
+    const db = openDatabase(undefined, ":memory:");
+    await migrate(db, [...CORE_MIGRATIONS, ...SERVER_MIGRATIONS]);
+    const { app } = createApp({ db, version: "test", allowRegistration: false, trustProxy: true, setupCode: "ABCD-EFGH" });
+    const fetchImpl: FetchLike = async (url, init) => app.request(url.replace("http://test", ""), init);
+    const api = new ApiClient("http://test", null, fetchImpl);
+    expect((await api.health()).setupRequired).toBe(true);
+    await expect(api.setup("WRONG-CODE", "owner", "long enough password")).rejects.toMatchObject({ code: "auth" });
+    await expect(api.setup("abcd efgh", "owner", "short")).rejects.toMatchObject({ code: "validation" });
+    const r = await api.setup("abcd efgh", "owner", "long enough password"); // case, spaces and dash don't matter
+    expect(r.user).toMatchObject({ username: "owner", isAdmin: true });
+    expect((await api.health()).setupRequired).toBe(false);
+    await expect(api.setup("ABCD-EFGH", "intruder", "long enough password")).rejects.toMatchObject({ code: "forbidden" });
+    api.setToken(r.token);
+    expect((await api.me()).username).toBe("owner");
+  });
+
+  it("has no setup when accounts exist or no code was issued", async () => {
+    const { fetchImpl } = await setup();
+    const api = new ApiClient("http://test", null, fetchImpl);
+    expect((await api.health()).setupRequired).toBe(false);
+    await expect(api.setup("ABCD-EFGH", "x-user", "long enough password")).rejects.toMatchObject({ code: "forbidden" });
+  });
+
   it("validates input", async () => {
     const { client } = await setup();
     const { data, api } = await client("alice", "correct horse battery");

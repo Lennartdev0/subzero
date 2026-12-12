@@ -46,27 +46,34 @@ Closing the window keeps SUBZERO in the tray, so reminders still arrive. Use **Q
 
 Run the SUBZERO server on a PC, NAS or VPS in your network and connect each desktop app (or a browser) to it. The server keeps users strictly apart, so a household can share one server.
 
-### Docker Compose (recommended)
+### Quick start (Docker)
 
-You only need two files, no source code and no build. On the server:
+No configuration file, no passwords to invent up front. On the server:
 
 ```bash
 mkdir subzero && cd subzero
 curl -fsSLO https://raw.githubusercontent.com/Lennartdev0/subzero/main/docker-compose.yml
-curl -fsSL https://raw.githubusercontent.com/Lennartdev0/subzero/main/.env.example -o .env
-nano .env   # set POSTGRES_PASSWORD and ADMIN_PASSWORD (at least 10 characters)
 docker compose up -d
+docker compose logs subzero
 ```
 
-Docker downloads the ready-made image from the GitHub Container Registry (`ghcr.io/lennartdev0/subzero`, amd64 and arm64). No account is needed. To update later:
+The log shows a **setup code** like `7KQ2-M9XD`. Open `http://<server-ip>:3000` in a browser, enter the code and choose the user name and password of your admin account. Done. The code only works until the first account exists.
+
+Without Compose, one command does the same:
+
+```bash
+docker run -d --name subzero --restart unless-stopped -p 3000:3000 -v subzero-data:/app/data ghcr.io/lennartdev0/subzero
+```
+
+Docker downloads the ready-made image (`ghcr.io/lennartdev0/subzero`, amd64 and arm64); no account is needed. Your data is a SQLite database in the `subzero-data` volume. To update later:
 
 ```bash
 docker compose pull && docker compose up -d
 ```
 
-Your data stays in the `subzero-db` volume. In `.env`, `SUBZERO_TAG` picks the version: `latest` (newest release, default), a number such as `1.0.1`, or `edge` (newest development build).
+Optional settings (port, time zone, e-mail reminders, image version `SUBZERO_TAG`) go in a `.env` file next to `docker-compose.yml`; see [.env.example](.env.example). Larger installations can use PostgreSQL with [docker-compose.postgres.yml](docker-compose.postgres.yml).
 
-The server listens on `http://<server-ip>:3000`. In the desktop app pick **Server Mode**, enter the address, port, user name and password, test and connect. The same address also serves the web UI in a browser.
+In the desktop app pick **Server Mode**, enter the address and port, test and connect. The same address also serves the web UI in a browser. More accounts: **Settings → Account → Manage users**.
 
 Details (NAS, running without Docker, HTTPS with a reverse proxy, firewall, backups, updates, managing users): [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md).
 
@@ -75,10 +82,10 @@ Details (NAS, running without Docker, HTTPS with a reverse proxy, firewall, back
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `SUBZERO_PORT` | `3000` | Port on the host |
-| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | – | PostgreSQL credentials (compose) |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | – | Only for `docker-compose.postgres.yml` |
 | `DATABASE_URL` | – | PostgreSQL URL without compose |
 | `SQLITE_PATH` | – | Use a SQLite file instead of PostgreSQL |
-| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | – | First admin, created when no user exists |
+| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | – | Optional: first admin without the setup code |
 | `ALLOW_REGISTRATION` | `false` | Let anyone who reaches the server sign up |
 | `TRUST_PROXY` | `false` | Only behind a reverse proxy |
 | `TZ` | `Europe/Berlin` | Time zone for reminders |

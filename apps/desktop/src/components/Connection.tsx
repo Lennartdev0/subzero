@@ -59,6 +59,8 @@ export function ServerConnectForm({ onConnected, submitLabel, initialUrl, initia
   const [health, setHealth] = useState<ServerHealth | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState("");
+  const setupMode = !!health?.setupRequired;
 
   let base: string | null = null;
   try {
@@ -84,13 +86,22 @@ export function ServerConnectForm({ onConnected, submitLabel, initialUrl, initia
     }
   };
 
+  // In the browser the page comes from the server itself: check it right away, so a fresh server shows its setup form.
+  useEffect(() => {
+    if (!isTauri && base) void test();
+  }, []); // run once on open
+
   const connect = async (register = false) => {
     setBusy(true);
     try {
       const h = await test();
       if (!h || !base) return;
       const api = new ApiClient(base);
-      const r = register ? await api.register(username.trim(), password) : await api.login(username.trim(), password);
+      const r = h.setupRequired
+        ? await api.setup(code, username.trim(), password)
+        : register
+          ? await api.register(username.trim(), password)
+          : await api.login(username.trim(), password);
       api.setToken(r.token);
       setPassword("");
       await onConnected({ api, user: r.user, health: h, token: r.token });
@@ -119,12 +130,24 @@ export function ServerConnectForm({ onConnected, submitLabel, initialUrl, initia
           <Input value={port} onChange={(e) => setPort(e.target.value.replace(/\D/g, "").slice(0, 5))} placeholder="3000" inputMode="numeric" />
         </Field>
       </div>
+      {setupMode && (
+        <div className="space-y-3 rounded-lg border border-accent/30 bg-accent-soft p-3">
+          <div className="text-sm">
+            <div className="font-medium">{t("setup.title")}</div>
+            <div className="mt-1 text-xs text-muted">{t("setup.hint")}</div>
+            <code className="mt-2 block rounded-md bg-surface-2 px-2 py-1.5 text-xs text-muted">docker compose logs subzero</code>
+          </div>
+          <Field label={t("setup.code")}>
+            <Input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="XXXX-XXXX" maxLength={12} autoComplete="one-time-code" spellCheck={false} className="font-mono tracking-widest" />
+          </Field>
+        </div>
+      )}
       <div className="grid gap-2 sm:grid-cols-2">
-        <Field label={t("conn.username")}>
+        <Field label={setupMode ? t("setup.username") : t("conn.username")}>
           <Input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" spellCheck={false} />
         </Field>
-        <Field label={t("conn.password")}>
-          <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+        <Field label={setupMode ? t("set.newPassword") : t("conn.password")}>
+          <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={setupMode ? "new-password" : "current-password"} />
         </Field>
       </div>
 
@@ -149,10 +172,10 @@ export function ServerConnectForm({ onConnected, submitLabel, initialUrl, initia
         <Button type="button" variant="outline" onClick={() => void test()} disabled={!base || status === "connecting"}>
           <PlugZap size={15} /> {t("conn.test")}
         </Button>
-        <Button type="submit" variant="primary" disabled={!base || !username || !password || busy}>
-          {busy && <Loader2 size={15} className="animate-spin" />} {submitLabel ?? t("conn.connect")}
+        <Button type="submit" variant="primary" disabled={!base || !username || !password || busy || (setupMode && (code.replace(/[^A-Z0-9]/g, "").length < 8 || password.length < 10))}>
+          {busy && <Loader2 size={15} className="animate-spin" />} {setupMode ? t("setup.submit") : (submitLabel ?? t("conn.connect"))}
         </Button>
-        {health?.registrationOpen && (
+        {health?.registrationOpen && !setupMode && (
           <Button type="button" variant="ghost" onClick={() => void connect(true)} disabled={!username || password.length < 10 || busy}>
             {t("conn.register")}
           </Button>

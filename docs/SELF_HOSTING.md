@@ -4,34 +4,57 @@ The server is optional. It lets several devices (desktop apps and browsers) shar
 subscriptions. It runs anywhere Docker or Node.js runs: Linux servers, Windows Server, Synology/QNAP NAS,
 a Raspberry Pi, a home server or a VPS. No proprietary cloud is involved.
 
-## 1. Install with Docker Compose (recommended)
+## 1. Install with Docker (recommended)
 
 ```bash
 mkdir subzero && cd subzero
 curl -fsSLO https://raw.githubusercontent.com/Lennartdev0/subzero/main/docker-compose.yml
-curl -fsSL https://raw.githubusercontent.com/Lennartdev0/subzero/main/.env.example -o .env
-# edit .env: set POSTGRES_PASSWORD, ADMIN_USERNAME, ADMIN_PASSWORD (min. 10 characters)
 docker compose up -d
+docker compose logs subzero   # shows the one-time setup code
+```
+
+Open `http://<server-ip>:3000`, enter the setup code and create the administrator. No `.env` and no
+database password are needed: the data is a SQLite database in the volume `subzero-data`. The setup code
+changes on every start and stops working once the first account exists. Prefer to create the admin from
+the configuration? Set `ADMIN_USERNAME` and `ADMIN_PASSWORD` in `.env` before the first start.
+
+One command without Compose:
+
+```bash
+docker run -d --name subzero --restart unless-stopped -p 3000:3000 -v subzero-data:/app/data ghcr.io/lennartdev0/subzero
 ```
 
 The image `ghcr.io/lennartdev0/subzero` is public (amd64 and arm64); no registry account is needed. To build
 it yourself instead, clone the repository and run `docker compose up -d --build`.
 
-This starts two containers with restart-on-failure and health checks:
+Then open the desktop app → **Server Mode** → URL `http://<server-ip>`, port `3000`, and sign in. The same
+UI also runs in any browser at `http://<server-ip>:3000`. Further accounts: **Settings → Account → Manage users**.
 
-| Service | What | Data |
-| --- | --- | --- |
-| `subzero` | API + web UI on port 3000 | none (stateless) |
-| `db` | PostgreSQL 17 | volume `subzero-db` |
+### PostgreSQL (optional)
 
-Check it: `curl http://<server-ip>:3000/api/v1/health`. Then open the desktop app → **Server Mode** →
-URL `http://<server-ip>`, port `3000`, and sign in with the admin account. The same UI also runs in any
-browser at `http://<server-ip>:3000`.
+SQLite is plenty for a household or a small team. For a larger installation use
+`docker-compose.postgres.yml` (SUBZERO + PostgreSQL 17, volume `subzero-db`):
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/Lennartdev0/subzero/main/docker-compose.postgres.yml
+curl -fsSL https://raw.githubusercontent.com/Lennartdev0/subzero/main/.env.example -o .env
+sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" .env
+docker compose -f docker-compose.postgres.yml up -d
+```
+
+PostgreSQL keeps the password it was created with. Changing `POSTGRES_PASSWORD` in `.env` later makes
+the login fail ("password authentication failed"). To change it, set the same new value in both places:
+
+```bash
+NEWPW=$(openssl rand -hex 24)
+docker compose -f docker-compose.postgres.yml exec db psql -U subzero -d subzero -c "ALTER USER subzero WITH PASSWORD '$NEWPW';"
+sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$NEWPW/" .env && unset NEWPW
+docker compose -f docker-compose.postgres.yml up -d --force-recreate
+```
 
 ### Synology / NAS
 
-Use **Container Manager → Project → Create**, point it at the folder with `docker-compose.yml` and your
-`.env`. Or run the image alone with SQLite (below) if you prefer one container.
+Use **Container Manager → Project → Create** and point it at the folder with `docker-compose.yml`.
 
 ## 2. Without Docker (Node.js 22.13+)
 
@@ -127,15 +150,23 @@ sudo ufw allow 80,443/tcp
 
 ## Backups
 
-PostgreSQL:
+Docker with SQLite (the default): stop the container briefly and copy the data folder out of it.
 
 ```bash
-docker compose exec -T db pg_dump -U subzero subzero | gzip > subzero-$(date +%F).sql.gz
-# restore into an empty database
-gunzip -c subzero-2026-12-01.sql.gz | docker compose exec -T db psql -U subzero subzero
+docker compose stop subzero
+docker compose cp subzero:/app/data ./subzero-backup-$(date +%F)
+docker compose start subzero
 ```
 
-SQLite: stop the server and copy the file, or `sqlite3 data/subzero.db ".backup backup.db"` while running.
+PostgreSQL (`docker-compose.postgres.yml`):
+
+```bash
+docker compose -f docker-compose.postgres.yml exec -T db pg_dump -U subzero subzero | gzip > subzero-$(date +%F).sql.gz
+# restore into an empty database
+gunzip -c subzero-2026-12-01.sql.gz | docker compose -f docker-compose.postgres.yml exec -T db psql -U subzero subzero
+```
+
+SQLite without Docker: stop the server and copy the file, or `sqlite3 data/subzero.db ".backup backup.db"` while running.
 
 Each user can additionally export their own data as JSON in **Settings → Privacy & data**.
 

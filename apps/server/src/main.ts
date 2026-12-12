@@ -5,7 +5,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { getConnInfo } from "@hono/node-server/conninfo";
 import { CORE_MIGRATIONS, migrate, SqlStore, todayISO } from "@subzero/core";
 import { createApp } from "./app";
-import { Auth } from "./auth";
+import { Auth, newSetupCode } from "./auth";
 import { openDatabase, SERVER_MIGRATIONS, type ServerDb } from "./db";
 import { createMailer } from "./mail";
 
@@ -70,8 +70,20 @@ async function main() {
     await auth.createUser(env.ADMIN_USERNAME, env.ADMIN_PASSWORD, true);
     console.log(`Created administrator "${env.ADMIN_USERNAME}"`);
   }
-  if ((await auth.userCount()) === 0 && !flag(env.ALLOW_REGISTRATION)) {
-    console.warn("No users yet. Set ADMIN_USERNAME/ADMIN_PASSWORD or run: node server.js user add <name> <password> --admin");
+  // No account yet: the first admin is created in the browser with this code (new code on every start).
+  const setupCode = (await auth.userCount()) === 0 ? newSetupCode() : undefined;
+  if (setupCode) {
+    console.log(
+      [
+        "",
+        "  ============================================================",
+        "   SUBZERO is not set up yet.",
+        "   Open the web address of this server in your browser and",
+        `   enter this setup code:   ${setupCode}`,
+        "  ============================================================",
+        "",
+      ].join("\n"),
+    );
   }
 
   const timeZone = env.TZ || undefined;
@@ -82,6 +94,7 @@ async function main() {
     trustProxy: flag(env.TRUST_PROXY),
     getRemoteIp: (c) => getConnInfo(c).remote.address,
     timeZone,
+    setupCode,
   });
 
   // Optional: serve the web UI (same React app as the desktop client) from WEB_DIR.

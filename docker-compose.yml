@@ -1,57 +1,30 @@
-# SUBZERO server with PostgreSQL.
-#   Download this file and .env.example, then:
-#   cp .env.example .env   # set the passwords
+# SUBZERO server: one container, no passwords to set up front.
 #   docker compose up -d
+#   docker compose logs subzero      # shows the one-time setup code
+#   open http://<server-ip>:3000 in a browser, enter the code, create your admin account
 # Update: docker compose pull && docker compose up -d
-# From a source checkout, `docker compose up -d --build` builds the image locally instead.
+# Optional settings: copy .env.example to .env. PostgreSQL instead of SQLite: docker-compose.postgres.yml
 services:
   subzero:
     image: ghcr.io/lennartdev0/subzero:${SUBZERO_TAG:-latest}
     build: .
     restart: unless-stopped
-    depends_on:
-      db:
-        condition: service_healthy
     ports:
       - "${SUBZERO_PORT:-3000}:3000"
+    volumes:
+      - subzero-data:/app/data # the SQLite database; back up this volume
     environment:
-      # Plain PG* variables instead of a URL: any character is allowed in the password.
-      PGHOST: db
-      PGUSER: ${POSTGRES_USER:-subzero}
-      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-      PGDATABASE: ${POSTGRES_DB:-subzero}
-      ADMIN_USERNAME: ${ADMIN_USERNAME:-}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      TZ: ${TZ:-Europe/Berlin}
       ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}
       TRUST_PROXY: ${TRUST_PROXY:-false}
-      TZ: ${TZ:-Europe/Berlin}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_SECURE: ${SMTP_SECURE:-false}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/v1/health"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 20s
-
-  db:
-    image: postgres:17-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-subzero}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-      POSTGRES_DB: ${POSTGRES_DB:-subzero}
-    volumes:
-      - subzero-db:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
 
 volumes:
-  subzero-db:
+  subzero-data:

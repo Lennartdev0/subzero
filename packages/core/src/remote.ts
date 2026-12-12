@@ -10,6 +10,8 @@ export interface ServerHealth {
   apiVersion: number;
   registrationOpen: boolean;
   database: "postgres" | "sqlite";
+  /** No account exists yet: the first admin is created with the setup code from the server log. */
+  setupRequired?: boolean;
 }
 
 export interface ServerUser {
@@ -105,6 +107,9 @@ export class ApiClient {
 
   login(username: string, password: string) {
     return this.request<{ token: string; user: ServerUser; expiresAt: string }>("POST", "/auth/login", { username, password });
+  }
+  setup(code: string, username: string, password: string) {
+    return this.request<{ token: string; user: ServerUser; expiresAt: string }>("POST", "/setup", { code, username, password });
   }
   register(username: string, password: string) {
     return this.request<{ token: string; user: ServerUser; expiresAt: string }>("POST", "/auth/register", { username, password });

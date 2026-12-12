@@ -34,6 +34,17 @@ export async function verifyPassword(password: string, stored: string): Promise<
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
+/** Constant-time string comparison (hashing first makes the lengths equal). */
+export const safeEqual = (a: string, b: string) => timingSafeEqual(createHash("sha256").update(a).digest(), createHash("sha256").update(b).digest());
+
+/** A setup code like "7KQ2-M9XD": 8 characters from an alphabet without look-alikes (0/O, 1/I/L). ~40 bits. */
+export function newSetupCode(): string {
+  const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  const bytes = randomBytes(8);
+  const chars = [...bytes].map((b) => alphabet[b % alphabet.length]);
+  return `${chars.slice(0, 4).join("")}-${chars.slice(4).join("")}`;
+}
+
 // Burns the same time as a real check, so unknown usernames are not revealed by timing.
 const DUMMY_HASH = hashPassword(randomBytes(16).toString("hex"));
 
